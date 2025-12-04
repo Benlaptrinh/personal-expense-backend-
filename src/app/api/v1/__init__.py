@@ -8,6 +8,9 @@ from .rate_limits import router as rate_limits_router
 from .tasks import router as tasks_router
 from .tiers import router as tiers_router
 from .users import router as users_router
+from .expenses import router as expenses_router
+from .statistics_expenses import router as statistics_expenses_router
+from .files_expenses import router as files_expenses_router
 
 router = APIRouter(prefix="/v1")
 router.include_router(health_router)
@@ -18,3 +21,6 @@ router.include_router(posts_router)
 router.include_router(tasks_router)
 router.include_router(tiers_router)
 router.include_router(rate_limits_router)
+router.include_router(expenses_router)
+router.include_router(statistics_expenses_router)
+router.include_router(files_expenses_router)

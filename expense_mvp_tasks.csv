@@ -1,0 +1,63 @@
+Task ID,Feature Category,Task Name,Description,Assigned To,Role,Priority,Estimated Hours,Start Date,Due Date,Status,Dependencies,Notes
+T001,Setup,Project Structure Setup,Tạo cấu trúc thư mục FastAPI + Streamlit + requirements.txt,Member 1 (Team Lead),Backend Lead,Critical,4,03/12/2024,03/12/2024,Not Started,None,Phải hoàn thành trước tất cả tasks khác
+T002,Setup,Git Repository Setup,Tạo repo GitHub và setup branch protection rules,Member 1 (Team Lead),Backend Lead,Critical,2,03/12/2024,03/12/2024,Not Started,T001,
+T003,Setup,Database Schema Design,Thiết kế schema cho Expense và Category tables,Member 2,Backend Dev,Critical,3,03/12/2024,04/12/2024,Not Started,T001,SQLite hoặc PostgreSQL
+T004,Backend,Expense Model Implementation,Tạo Pydantic models cho Expense với validation,Member 2,Backend Dev,High,4,04/12/2024,05/12/2024,Not Started,T003,Bao gồm amount validation và date handling
+T005,Backend,Category Model Implementation,Tạo Category model và CRUD operations,Member 2,Backend Dev,High,3,04/12/2024,05/12/2024,Not Started,T003,
+T006,Backend,Database Connection,Implement SQLAlchemy/SQLModel database connection,Member 2,Backend Dev,High,3,05/12/2024,05/12/2024,Not Started,"T004, T005",
+T007,Backend,Expense CRUD API Endpoints,FastAPI endpoints: POST/GET/PUT/DELETE expenses,Member 1 (Team Lead),Backend Lead,Critical,6,05/12/2024,06/12/2024,Not Started,T006,/api/expenses routes
+T008,Backend,Category CRUD API Endpoints,FastAPI endpoints cho category management,Member 2,Backend Dev,High,3,06/12/2024,06/12/2024,Not Started,T006,/api/categories routes
+T009,Backend,File Import/Export - CSV,Implement CSV import và export functionality,Member 2,Backend Dev,High,4,07/12/2024,07/12/2024,Not Started,T007,Pandas-based
+T010,Backend,File Import/Export - Excel,Implement Excel import và export với openpyxl,Member 2,Backend Dev,Medium,3,08/12/2024,08/12/2024,Not Started,T009,Optional nếu còn thời gian
+T011,Backend,Exception Handling,Implement custom exceptions và error handlers,Member 2,Backend Dev,High,3,07/12/2024,08/12/2024,Not Started,T007,Try-except cho file operations và database
+T012,Data Visualization,Statistics Module,Tính toán tổng chi tiêu theo category và time period,Member 3,Data/Viz Dev,High,4,06/12/2024,07/12/2024,Not Started,T007,Pandas DataFrame operations
+T013,Data Visualization,Chart Generation - Pie Chart,Matplotlib/Plotly pie chart cho expense by category,Member 3,Data/Viz Dev,High,3,07/12/2024,08/12/2024,Not Started,T012,
+T014,Data Visualization,Chart Generation - Line Chart,Line chart cho expense trends over time,Member 3,Data/Viz Dev,Medium,3,08/12/2024,09/12/2024,Not Started,T012,
+T015,Data Visualization,Monthly/Yearly Reports,Generate báo cáo tổng hợp theo tháng/năm,Member 3,Data/Viz Dev,High,4,08/12/2024,09/12/2024,Not Started,T012,
+T016,Frontend,Streamlit App Structure,Setup Streamlit app với multi-page structure,Member 1 (Team Lead),Backend Lead,Critical,3,06/12/2024,07/12/2024,Not Started,T007,pages/ folder cho different views
+T017,Frontend,Homepage Design,Tạo homepage với overview và quick stats,Member 3,Data/Viz Dev,High,4,09/12/2024,10/12/2024,Not Started,T016,Streamlit metrics và charts
+T018,Frontend,Add Expense Page,Form thêm expense mới với validation,Member 3,Data/Viz Dev,Critical,4,07/12/2024,08/12/2024,Not Started,T016,st.form() với date_input và selectbox
+T019,Frontend,View/Edit Expenses Page,Hiển thị danh sách expenses với edit/delete,Member 3,Data/Viz Dev,High,5,08/12/2024,09/12/2024,Not Started,T018,st.dataframe() với callbacks
+T020,Frontend,Statistics Dashboard Page,Dashboard với charts và metrics,Member 3,Data/Viz Dev,High,5,09/12/2024,10/12/2024,Not Started,"T013, T014, T015",
+T021,Frontend,Category Management Page,CRUD interface cho categories,Member 3,Data/Viz Dev,Medium,3,10/12/2024,10/12/2024,Not Started,T008,
+T022,Frontend,Export/Import UI,UI cho import/export CSV/Excel files,Member 3,Data/Viz Dev,Medium,3,10/12/2024,11/12/2024,Not Started,"T009, T010",st.file_uploader() và st.download_button()
+T023,Testing,Unit Tests - Backend,Pytest tests cho CRUD operations,Member 2,Backend Dev,High,4,09/12/2024,10/12/2024,Not Started,T007,pytest fixtures cho database
+T024,Testing,Unit Tests - Data Modules,Tests cho statistics và chart generation,Member 3,Data/Viz Dev,Medium,3,10/12/2024,11/12/2024,Not Started,T012,
+T025,Testing,Integration Testing,End-to-end testing cho main workflows,Member 1 (Team Lead),Backend Lead,High,4,11/12/2024,11/12/2024,Not Started,"T023, T024",
+T026,Demo,Sample Data Creation,Tạo dataset demo với 50-100 expense records,Member 3,Data/Viz Dev,High,2,10/12/2024,11/12/2024,Not Started,None,Fake data với Faker library
+T027,Demo,Demo Video Recording,Record demo video 5-7 phút,Member 1 (Team Lead),Backend Lead,Medium,3,12/12/2024,13/12/2024,Not Started,T026,
+T028,Documentation,Code Documentation,Docstrings cho tất cả functions/classes,Member 2,Backend Dev,Medium,3,11/12/2024,12/12/2024,Not Started,T025,Google-style docstrings
+T029,Documentation,README.md,Viết README với installation và usage instructions,Member 1 (Team Lead),Backend Lead,High,2,12/12/2024,12/12/2024,Not Started,T028,
+T030,Documentation,API Documentation,FastAPI auto-generated docs và examples,Member 2,Backend Dev,Medium,2,12/12/2024,13/12/2024,Not Started,T029,Swagger UI
+R001,Research,Nghiên Cứu Liên Quan - Tổng Quan,Tổng quan về quản lý tài chính cá nhân và các app hiện có,Member 4,Researcher 1,Critical,8,03/12/2024,05/12/2024,Not Started,None,10-12 trang
+R002,Research,Nghiên Cứu Liên Quan - So Sánh Apps,Phân tích chi tiết Moneylover + Wallet + YNAB với bảng so sánh,Member 5,Researcher 2,Critical,8,03/12/2024,05/12/2024,Not Started,None,Bảng features comparison
+R003,Research,Nghiên Cứu Liên Quan - Screenshots,Chụp screenshots các ứng dụng và annotate,Member 4,Researcher 1,High,4,05/12/2024,06/12/2024,Not Started,R002,Ít nhất 10-15 screenshots
+R004,Research,Nghiên Cứu Python Concepts,Tổng hợp lý thuyết về OOP + File I/O + Exception Handling,Member 5,Researcher 2,Medium,6,03/12/2024,05/12/2024,Not Started,None,2-3 trang cho mỗi concept
+R005,Report Writing,Mô Hình Đề Xuất - Kiến Trúc,Vẽ sơ đồ kiến trúc hệ thống (draw.io/Lucidchart),Member 6,Documentation 1,Critical,6,06/12/2024,08/12/2024,Not Started,T001,System architecture diagram
+R006,Report Writing,Mô Hình Đề Xuất - Use Case Diagram,Vẽ use case diagram cho các chức năng chính,Member 6,Documentation 1,High,4,07/12/2024,08/12/2024,Not Started,R005,
+R007,Report Writing,Mô Hình Đề Xuất - Class Diagram,Vẽ class diagram cho models và services,Member 6,Documentation 1,High,5,08/12/2024,09/12/2024,Not Started,T004,Based on actual code
+R008,Report Writing,Mô Hình Đề Xuất - Flowcharts,Vẽ flowchart cho các luồng nghiệp vụ chính,Member 7,Documentation 2,High,6,08/12/2024,10/12/2024,Not Started,R006,Add expense + Generate report flows
+R009,Report Writing,Mô Hình Đề Xuất - Mô Tả Modules,Viết chi tiết mô tả từng module và chức năng,Member 6,Documentation 1,High,8,09/12/2024,11/12/2024,Not Started,R007,8-10 trang
+R010,Report Writing,Thực Nghiệm - Test Cases,Viết kịch bản test cases chi tiết,Member 7,Documentation 2,High,6,09/12/2024,10/12/2024,Not Started,T025,Include screenshots
+R011,Report Writing,Thực Nghiệm - Screenshots Demo,Chụp screenshots tất cả màn hình của app,Member 7,Documentation 2,Critical,4,11/12/2024,11/12/2024,Not Started,T020,20-30 screenshots
+R012,Report Writing,Thực Nghiệm - Kết Quả,Viết phần kết quả với biểu đồ và số liệu,Member 6,Documentation 1,High,6,11/12/2024,12/12/2024,Not Started,R011,
+R013,Report Writing,Kết Luận - Tổng Kết,Viết phần kết luận và hướng phát triển,Member 6,Documentation 1,High,4,12/12/2024,13/12/2024,Not Started,R012,3-4 trang
+R014,Report Writing,Lời Cảm Ơn + Mục Lục,Viết lời cảm ơn và tạo mục lục tự động,Member 7,Documentation 2,Medium,2,13/12/2024,13/12/2024,Not Started,R013,
+R015,Report Writing,Format và Hoàn Thiện Báo Cáo,Chỉnh sửa format toàn bộ báo cáo 50-60 trang,Member 6,Documentation 1,High,6,13/12/2024,14/12/2024,Not Started,R014,Font + spacing + page numbers
+R016,Report Writing,Tài Liệu Tham Khảo,Tổng hợp và format danh sách tài liệu tham khảo,Member 7,Documentation 2,Medium,2,13/12/2024,14/12/2024,Not Started,R015,IEEE style
+P001,Presentation,Slide Design Template,Tạo PowerPoint template với theme nhóm,Member 8,Presentation,High,3,09/12/2024,10/12/2024,Not Started,None,Consistent design
+P002,Presentation,Slide 1-5: Intro + Nghiên Cứu,Slides giới thiệu và nghiên cứu liên quan,Member 8,Presentation,Critical,4,10/12/2024,11/12/2024,Not Started,"R001, R002",
+P003,Presentation,Slide 6-10: Mô Hình,Slides kiến trúc và sơ đồ hệ thống,Member 8,Presentation,Critical,4,11/12/2024,12/12/2024,Not Started,R005,
+P004,Presentation,Slide 11-15: Demo + Kết Quả,Slides demo screenshots và kết quả,Member 8,Presentation,Critical,4,12/12/2024,13/12/2024,Not Started,R011,
+P005,Presentation,Slide 16-20: Kết Luận + Q&A,Slides kết luận và chuẩn bị Q&A,Member 8,Presentation,High,3,13/12/2024,13/12/2024,Not Started,P004,
+P006,Presentation,Rehearsal Script,Viết kịch bản thuyết trình chi tiết,Member 8,Presentation,High,4,13/12/2024,14/12/2024,Not Started,P005,7-10 phút
+P007,Presentation,Practice Sessions,Luyện tập thuyết trình với team,All Members,All,High,6,14/12/2024,15/12/2024,Not Started,P006,2-3 sessions
+I001,Integration,Backend-Frontend Integration,Kết nối Streamlit với FastAPI endpoints,Member 1 (Team Lead),Backend Lead,Critical,6,08/12/2024,09/12/2024,Not Started,"T007, T016",httpx hoặc requests
+I002,Integration,Database Migration,Migrate sample data vào production database,Member 2,Backend Dev,High,2,11/12/2024,11/12/2024,Not Started,T026,
+I003,Integration,Performance Testing,Test performance với 1000+ records,Member 1 (Team Lead),Backend Lead,Medium,3,11/12/2024,12/12/2024,Not Started,I002,
+I004,Integration,Bug Fixing Sprint,Fix tất cả bugs từ testing,All Tech Members,Tech Team,Critical,8,12/12/2024,13/12/2024,Not Started,T025,Daily standup
+I005,Integration,Final QA,Quality assurance check toàn bộ app,Member 1 (Team Lead),Backend Lead,Critical,4,13/12/2024,14/12/2024,Not Started,I004,
+D001,Deployment,Requirements.txt Finalization,Hoàn thiện requirements.txt với exact versions,Member 2,Backend Dev,High,2,13/12/2024,13/12/2024,Not Started,I005,
+D002,Deployment,Docker Configuration,Tạo Dockerfile và docker-compose (optional),Member 1 (Team Lead),Backend Lead,Low,4,14/12/2024,15/12/2024,Not Started,D001,Nice to have
+D003,Deployment,Deployment Guide,Viết hướng dẫn deploy trên local và cloud,Member 2,Backend Dev,Medium,3,14/12/2024,15/12/2024,Not Started,D001,
+D004,Deployment,Backup Plan,Chuẩn bị backup video demo nếu live demo fail,Member 3,Data/Viz Dev,High,2,14/12/2024,15/12/2024,Not Started,T027,
