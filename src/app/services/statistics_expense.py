@@ -4,7 +4,9 @@ from typing import Any, Sequence
 from sqlalchemy import Select, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..models.expense import Budget, Category, Expense
+from ..models.budget import Budget
+from ..models.category import Category
+from ..models.expense import Expense
 
 
 async def total_expenses(

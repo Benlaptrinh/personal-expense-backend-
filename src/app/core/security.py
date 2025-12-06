@@ -12,6 +12,9 @@ from ..crud.crud_users import crud_users
 from .config import settings
 from .db.crud_token_blacklist import crud_token_blacklist
 from .schemas import TokenBlacklistCreate, TokenData
+from .logger import logging
+
+logger = logging.getLogger(__name__)
 
 SECRET_KEY: SecretStr = settings.SECRET_KEY
 ALGORITHM = settings.ALGORITHM
@@ -27,8 +30,23 @@ class TokenType(str, Enum):
 
 
 async def verify_password(plain_password: str, hashed_password: str) -> bool:
-    correct_password: bool = bcrypt.checkpw(plain_password.encode(), hashed_password.encode())
-    return correct_password
+    """Verify a plain password against a hashed password.
+    
+    Returns False if the hash is invalid or password doesn't match.
+    """
+    try:
+        # Check if the hash looks like a valid bcrypt hash
+        if not hashed_password or not hashed_password.startswith("$2"):
+            logger.warning(f"Invalid password hash format. Hash must start with '$2' (bcrypt format). Got: {hashed_password[:20]}...")
+            return False
+        correct_password: bool = bcrypt.checkpw(plain_password.encode(), hashed_password.encode())
+        if not correct_password:
+            logger.debug("Password verification failed: password does not match hash")
+        return correct_password
+    except (ValueError, TypeError) as e:
+        # Invalid salt or hash format
+        logger.error(f"Error verifying password: {e}")
+        return False
 
 
 def get_password_hash(password: str) -> str:
@@ -42,13 +60,19 @@ async def authenticate_user(username_or_email: str, password: str, db: AsyncSess
     else:
         db_user = await crud_users.get(db=db, username=username_or_email, is_deleted=False)
 
+    logger.info(f"Authenticating user: {db_user}")
+
     if not db_user:
+        logger.warning(f"User not found: {username_or_email}")
         return False
 
     db_user = cast(dict[str, Any], db_user)
-    if not await verify_password(password, db_user["hashed_password"]):
+    password_valid = await verify_password(password, db_user["hashed_password"])
+    if not password_valid:
+        logger.warning(f"Password verification failed for user: {username_or_email}")
         return False
 
+    logger.info(f"Authentication successful for user: {username_or_email}")
     return db_user
 
 

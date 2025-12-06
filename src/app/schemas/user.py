@@ -25,8 +25,8 @@ class UserRead(BaseModel):
     name: Annotated[str, Field(min_length=2, max_length=30, examples=["User Userson"])]
     username: Annotated[str, Field(min_length=2, max_length=20, pattern=r"^[a-z0-9]+$", examples=["userson"])]
     email: Annotated[EmailStr, Field(examples=["user.userson@example.com"])]
-    profile_image_url: str
-    tier_id: int | None
+    profile_image_url: Annotated[str, Field(default="https://www.profileimageurl.com")]
+    tier_id: Annotated[int | None, Field(default=None)]
 
 
 class UserCreate(UserBase):

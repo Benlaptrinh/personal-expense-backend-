@@ -18,7 +18,7 @@ DbDep = Annotated[AsyncSession, Depends(async_get_db)]
 @router.get("/total")
 async def api_total_expenses(
     db: DbDep,
-    current_user: UserDep = Depends(),
+    current_user: UserDep,
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
 ) -> dict[str, float]:
@@ -29,7 +29,7 @@ async def api_total_expenses(
 @router.get("/by-category")
 async def api_by_category(
     db: DbDep,
-    current_user: UserDep = Depends(),
+    current_user: UserDep,
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
 ) -> list[dict[str, Any]]:
@@ -39,7 +39,7 @@ async def api_by_category(
 @router.get("/trend")
 async def api_trend(
     db: DbDep,
-    current_user: UserDep = Depends(),
+    current_user: UserDep,
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
 ) -> list[dict[str, Any]]:
@@ -49,7 +49,7 @@ async def api_trend(
 @router.get("/monthly-report")
 async def api_monthly_report(
     db: DbDep,
-    current_user: UserDep = Depends(),
+    current_user: UserDep,
 ) -> list[dict[str, Any]]:
     return await stats_service.monthly_summary(db, current_user["id"])
 
@@ -57,7 +57,7 @@ async def api_monthly_report(
 @router.get("/budget-vs-actual")
 async def api_budget_vs_actual(
     db: DbDep,
-    current_user: UserDep = Depends(),
+    current_user: UserDep,
 ) -> list[dict[str, Any]]:
     return await stats_service.budget_vs_actual(db, current_user["id"])
 

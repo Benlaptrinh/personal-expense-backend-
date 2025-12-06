@@ -18,7 +18,7 @@ DbDep = Annotated[AsyncSession, Depends(async_get_db)]
 @router.get("/export/csv")
 async def export_csv(
     db: DbDep,
-    current_user: UserDep = Depends(),
+    current_user: UserDep,
 ) -> StreamingResponse:
     expenses = await crud_expenses.list(db, user_id=current_user["id"])
     csv_bytes = await export_expenses_to_csv(db, current_user["id"], expenses)
@@ -34,7 +34,7 @@ async def export_csv(
 @router.post("/import/csv")
 async def import_csv(
     db: DbDep,
-    current_user: UserDep = Depends(),
+    current_user: UserDep,
     file: UploadFile = File(...),
 ) -> dict:
     try:

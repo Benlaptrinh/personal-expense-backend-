@@ -17,6 +17,9 @@ from ...core.security import (
     create_refresh_token,
     verify_token,
 )
+from ...core.logger import logging
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["login"])
 
@@ -27,6 +30,10 @@ async def login_for_access_token(
     form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
     db: Annotated[AsyncSession, Depends(async_get_db)],
 ) -> dict[str, str]:
+
+    logger.info(f"Form data: {form_data}")
+    logger.info(f"Login request: {form_data.username} {form_data.password}")
+
     user = await authenticate_user(username_or_email=form_data.username, password=form_data.password, db=db)
     if not user:
         raise UnauthorizedException("Wrong username, email or password.")

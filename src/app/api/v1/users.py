@@ -2,17 +2,23 @@ from typing import Annotated, Any, cast
 
 from fastapi import APIRouter, Depends, Request
 from fastcrud.paginated import PaginatedListResponse, compute_offset, paginated_response
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql import func
 
 from ...api.dependencies import get_current_superuser, get_current_user
-from ...core.db.database import async_get_db
+from ...core.db.database import async_get_db, local_session
 from ...core.exceptions.http_exceptions import DuplicateValueException, ForbiddenException, NotFoundException
+from ...core.logger import logging
 from ...core.security import blacklist_token, get_password_hash, oauth2_scheme
 from ...crud.crud_rate_limit import crud_rate_limits
 from ...crud.crud_tier import crud_tiers
 from ...crud.crud_users import crud_users
+from ...models.user import User
 from ...schemas.tier import TierRead
 from ...schemas.user import UserCreate, UserCreateInternal, UserRead, UserTierUpdate, UserUpdate
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["users"])
 
@@ -21,26 +27,131 @@ router = APIRouter(tags=["users"])
 async def write_user(
     request: Request, user: UserCreate, db: Annotated[AsyncSession, Depends(async_get_db)]
 ) -> UserRead:
-    email_row = await crud_users.exists(db=db, email=user.email)
-    if email_row:
-        raise DuplicateValueException("Email is already registered")
+    try:
+        # Check for existing email using direct SQL query to ensure we check the correct table
+        # This avoids any SQLAlchemy mapping issues
+        logger.info(f"Checking for existing email: {user.email}")
+        logger.info(f"Using table: {User.__tablename__} for User model")
+        
+        # Use raw SQL query to check directly in users_account table
+        # This ensures we're checking the correct table regardless of any mapping issues
+        async with local_session() as fresh_db:
+            # Direct SQL query to users_account table
+            raw_email_query = text("""
+                SELECT id, username, email, full_name 
+                FROM users_account 
+                WHERE email = :email
+            """)
+            raw_email_result = await fresh_db.execute(raw_email_query, {"email": user.email})
+            raw_email_user = raw_email_result.fetchone()
+            
+            # Also check with SQLAlchemy ORM for comparison
+            orm_email_query = select(User).where(User.email == user.email)
+            orm_email_result = await fresh_db.execute(orm_email_query)
+            orm_email_user = orm_email_result.scalar_one_or_none()
+            
+            email_exists_committed = raw_email_user is not None
+            
+            logger.info(f"Email check results:")
+            logger.info(f"  - Raw SQL query (users_account table): {raw_email_user}")
+            logger.info(f"  - ORM query (User model): {orm_email_user}")
+            logger.info(f"  - Email exists: {email_exists_committed}")
+            
+            # Only raise error if email exists in committed data
+            if email_exists_committed:
+                logger.warning(
+                    f"Email {user.email} already exists in users_account table. "
+                    f"Existing user: id={raw_email_user[0]}, username={raw_email_user[1]}, "
+                    f"email={raw_email_user[2]}, name={raw_email_user[3]}"
+                )
+                raise DuplicateValueException("Email is already registered")
 
-    username_row = await crud_users.exists(db=db, username=user.username)
-    if username_row:
-        raise DuplicateValueException("Username not available")
+        # Check for existing username using direct SQL query
+        logger.info(f"Checking for existing username: {user.username}")
+        
+        # Use raw SQL query to check directly in users_account table
+        async with local_session() as fresh_db:
+            # Direct SQL query to users_account table
+            raw_username_query = text("""
+                SELECT id, username, email, full_name 
+                FROM users_account 
+                WHERE username = :username
+            """)
+            raw_username_result = await fresh_db.execute(raw_username_query, {"username": user.username})
+            raw_username_user = raw_username_result.fetchone()
+            
+            # Also check with SQLAlchemy ORM for comparison
+            orm_username_query = select(User).where(User.username == user.username)
+            orm_username_result = await fresh_db.execute(orm_username_query)
+            orm_username_user = orm_username_result.scalar_one_or_none()
+            
+            username_exists_committed = raw_username_user is not None
+            
+            logger.info(f"Username check results:")
+            logger.info(f"  - Raw SQL query (users_account table): {raw_username_user}")
+            logger.info(f"  - ORM query (User model): {orm_username_user}")
+            logger.info(f"  - Username exists: {username_exists_committed}")
+            
+            # Only raise error if username exists in committed data
+            if username_exists_committed:
+                logger.warning(
+                    f"Username {user.username} already exists in users_account table. "
+                    f"Existing user: id={raw_username_user[0]}, username={raw_username_user[1]}, "
+                    f"email={raw_username_user[2]}, name={raw_username_user[3]}"
+                )
+                raise DuplicateValueException("Username not available")
 
-    user_internal_dict = user.model_dump()
-    user_internal_dict["hashed_password"] = get_password_hash(password=user_internal_dict["password"])
-    del user_internal_dict["password"]
+        user_internal_dict = user.model_dump()
+        user_internal_dict["hashed_password"] = get_password_hash(password=user_internal_dict["password"])
+        del user_internal_dict["password"]
 
-    user_internal = UserCreateInternal(**user_internal_dict)
-    created_user = await crud_users.create(db=db, object=user_internal)
+        user_internal = UserCreateInternal(**user_internal_dict)
+        logger.info(f"Creating user with email: {user.email}, username: {user.username}")
+        created_user = await crud_users.create(db=db, object=user_internal)
+        logger.info(f"User created with ID: {created_user.id if hasattr(created_user, 'id') else created_user.get('id')}")
+        
+        # Commit the transaction to ensure data is saved to database
+        await db.commit()
+        logger.info("Transaction committed successfully")
+        
+        # Verify the user was actually saved by querying again
+        verify_query = select(User).where(User.email == user.email)
+        verify_result = await db.execute(verify_query)
+        verified_user = verify_result.scalar_one_or_none()
+        if verified_user:
+            logger.info(f"Verified: User with email {user.email} exists in database with ID: {verified_user.id}")
+        else:
+            logger.error(f"ERROR: User with email {user.email} was NOT found in database after commit!")
+        
+        # Refresh the created user to get the latest data from database (only if it's an object, not dict)
+        if not isinstance(created_user, dict):
+            await db.refresh(created_user)
 
-    user_read = await crud_users.get(db=db, id=created_user.id, schema_to_select=UserRead)
-    if user_read is None:
-        raise NotFoundException("Created user not found")
-
-    return cast(UserRead, user_read)
+        # Create UserRead with default values for fields not in database
+        # Since database doesn't have profile_image_url and tier_id, we set defaults
+        # Handle both dict and object returns from crud
+        if isinstance(created_user, dict):
+            user_read_dict = {
+                "id": created_user["id"],
+                "name": created_user["name"],
+                "username": created_user["username"],
+                "email": created_user["email"],
+                # profile_image_url and tier_id will use defaults from UserRead schema
+            }
+        else:
+            user_read_dict = {
+                "id": created_user.id,
+                "name": created_user.name,
+                "username": created_user.username,
+                "email": created_user.email,
+                # profile_image_url and tier_id will use defaults from UserRead schema
+            }
+        
+        return UserRead(**user_read_dict)
+    except Exception as e:
+        # Rollback transaction on error
+        await db.rollback()
+        raise
 
 
 @router.get("/users", response_model=PaginatedListResponse[UserRead])
@@ -211,3 +322,77 @@ async def patch_user_tier(
 
     await crud_users.update(db=db, object=values.model_dump(), username=username)
     return {"message": f"User {db_user.name} Tier updated"}
+
+
+@router.get("/debug/users", tags=["debug"])
+async def debug_list_users(
+    db: Annotated[AsyncSession, Depends(async_get_db)]
+) -> dict[str, Any]:
+    """Debug endpoint to list all users directly from database."""
+    try:
+        # Query all users directly with current session
+        query = select(User)
+        result = await db.execute(query)
+        users_current = result.scalars().all()
+        
+        users_list_current = []
+        for user in users_current:
+            users_list_current.append({
+                "id": user.id,
+                "username": user.username,
+                "email": user.email,
+                "name": user.name,
+                "created_at": str(user.created_at),
+            })
+        
+        # Also query with fresh session to see only committed data
+        users_list_committed = []
+        async with local_session() as fresh_db:
+            fresh_query = select(User)
+            fresh_result = await fresh_db.execute(fresh_query)
+            users_committed = fresh_result.scalars().all()
+            
+            for user in users_committed:
+                users_list_committed.append({
+                    "id": user.id,
+                    "username": user.username,
+                    "email": user.email,
+                    "name": user.name,
+                    "created_at": str(user.created_at),
+                })
+        
+        # Check for specific email
+        email_to_check = "sang01@gmail.com"
+        async with local_session() as fresh_db:
+            email_check_query = select(User).where(User.email == email_to_check)
+            email_check_result = await fresh_db.execute(email_check_query)
+            email_user = email_check_result.scalar_one_or_none()
+        
+        # Also check with CRUD
+        crud_users_data = await crud_users.get_multi(db=db, limit=100)
+        
+        return {
+            "table_name": User.__tablename__,
+            "database_info": {
+                "current_session_count": len(users_list_current),
+                "committed_data_count": len(users_list_committed),
+            },
+            "current_session_users": users_list_current,
+            "committed_users": users_list_committed,
+            "email_check": {
+                "email": email_to_check,
+                "exists": email_user is not None,
+                "user_data": {
+                    "id": email_user.id,
+                    "username": email_user.username,
+                    "email": email_user.email,
+                    "name": email_user.name,
+                } if email_user else None,
+            },
+            "crud_count": crud_users_data.get("total_count", 0),
+            "crud_users": crud_users_data.get("data", []),
+        }
+    except Exception as e:
+        logger.error(f"Error in debug endpoint: {e}")
+        import traceback
+        return {"error": str(e), "traceback": traceback.format_exc()}

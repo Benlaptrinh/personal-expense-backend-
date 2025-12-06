@@ -7,17 +7,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..dependencies import get_current_user
 from ...core.db.database import async_get_db
 from ...crud.crud_expense import crud_budgets, crud_categories, crud_expenses
-from ...schemas.category import (
-    BudgetCreate,
-    BudgetRead,
-    BudgetUpdate,
-    CategoryCreate,
-    CategoryRead,
-    CategoryUpdate,
-    ExpenseCreate,
-    ExpenseRead,
-    ExpenseUpdate,
-)
+from ...schemas.budget import BudgetCreate, BudgetRead, BudgetUpdate
+from ...schemas.category import CategoryCreate, CategoryRead, CategoryUpdate
+from ...schemas.expense import ExpenseCreate, ExpenseRead, ExpenseUpdate
 
 router = APIRouter(prefix="/expenses", tags=["expenses"])
 
@@ -56,7 +48,7 @@ async def delete_category(category_id: int, db: DbDep) -> None:
 
 
 @router.post("", response_model=ExpenseRead, status_code=status.HTTP_201_CREATED)
-async def create_expense(expense_in: ExpenseCreate, db: DbDep, current_user: UserDep = Depends()) -> ExpenseRead:
+async def create_expense(expense_in: ExpenseCreate, db: DbDep, current_user: UserDep) -> ExpenseRead:
     expense = await crud_expenses.create(db, current_user["id"], expense_in)
     return ExpenseRead.model_validate(expense)
 
@@ -64,7 +56,7 @@ async def create_expense(expense_in: ExpenseCreate, db: DbDep, current_user: Use
 @router.get("", response_model=Sequence[ExpenseRead])
 async def list_expenses(
     db: DbDep,
-    current_user: UserDep = Depends(),
+    current_user: UserDep,
     category_id: int | None = Query(default=None),
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
@@ -80,7 +72,7 @@ async def list_expenses(
 
 
 @router.get("/{expense_id}", response_model=ExpenseRead)
-async def get_expense(expense_id: int, db: DbDep, current_user: UserDep = Depends()) -> ExpenseRead:
+async def get_expense(expense_id: int, db: DbDep, current_user: UserDep) -> ExpenseRead:
     expense = await crud_expenses.get(db, expense_id, current_user["id"])
     if not expense:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expense not found")
@@ -92,7 +84,7 @@ async def update_expense(
     expense_id: int,
     expense_in: ExpenseUpdate,
     db: DbDep,
-    current_user: UserDep = Depends(),
+    current_user: UserDep,
 ) -> ExpenseRead:
     expense = await crud_expenses.get(db, expense_id, current_user["id"])
     if not expense:
@@ -102,7 +94,7 @@ async def update_expense(
 
 
 @router.delete("/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_expense(expense_id: int, db: DbDep, current_user: UserDep = Depends()) -> None:
+async def delete_expense(expense_id: int, db: DbDep, current_user: UserDep) -> None:
     expense = await crud_expenses.get(db, expense_id, current_user["id"])
     if not expense:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expense not found")
@@ -112,7 +104,7 @@ async def delete_expense(expense_id: int, db: DbDep, current_user: UserDep = Dep
 @router.get("/summary/total")
 async def get_total_expenses(
     db: DbDep,
-    current_user: UserDep = Depends(),
+    current_user: UserDep,
     start_date: date | None = Query(default=None),
     end_date: date | None = Query(default=None),
 ) -> dict:
@@ -129,14 +121,14 @@ async def get_total_expenses(
 async def create_budget(
     budget_in: BudgetCreate,
     db: DbDep,
-    current_user: UserDep = Depends(),
+    current_user: UserDep,
 ) -> BudgetRead:
     budget = await crud_budgets.create(db, current_user["id"], budget_in)
     return BudgetRead.model_validate(budget)
 
 
 @router.get("/budgets", response_model=Sequence[BudgetRead])
-async def list_budgets(db: DbDep, current_user: UserDep = Depends()) -> Sequence[BudgetRead]:
+async def list_budgets(db: DbDep, current_user: UserDep) -> Sequence[BudgetRead]:
     budgets = await crud_budgets.list(db, current_user["id"])
     return [BudgetRead.model_validate(b) for b in budgets]
 
@@ -146,7 +138,7 @@ async def update_budget(
     budget_id: int,
     budget_in: BudgetUpdate,
     db: DbDep,
-    current_user: UserDep = Depends(),
+    current_user: UserDep,
 ) -> BudgetRead:
     budget = await crud_budgets.get(db, budget_id, current_user["id"])
     if not budget:
@@ -156,7 +148,7 @@ async def update_budget(
 
 
 @router.delete("/budgets/{budget_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_budget(budget_id: int, db: DbDep, current_user: UserDep = Depends()) -> None:
+async def delete_budget(budget_id: int, db: DbDep, current_user: UserDep) -> None:
     budget = await crud_budgets.get(db, budget_id, current_user["id"])
     if not budget:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Budget not found")
