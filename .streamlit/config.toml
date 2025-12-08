@@ -1,0 +1,24 @@
+[server]
+# File watcher type: "auto", "poll", or "none"
+# "auto" - Automatically detect best method
+# "poll" - Use polling (useful for network filesystems)
+# "none" - Disable file watching (not recommended for development)
+fileWatcherType = "auto"
+
+# Enable XSRF protection
+enableXsrfProtection = true
+
+# Port to run on
+port = 8501
+
+[runner]
+# Fast reruns - Streamlit will cache and rerun faster
+fastReruns = true
+
+# Magic commands enabled (allows writing code without st. prefix in some cases)
+magicEnabled = true
+
+[browser]
+# Automatically open browser when starting
+serverAddress = "localhost"
+gatherUsageStats = false

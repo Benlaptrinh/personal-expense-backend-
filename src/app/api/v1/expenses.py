@@ -26,8 +26,21 @@ async def list_categories(db: DbDep) -> Sequence[CategoryRead]:
 
 @router.post("/categories", response_model=CategoryRead, status_code=status.HTTP_201_CREATED)
 async def create_category(category_in: CategoryCreate, db: DbDep) -> CategoryRead:
-    category = await crud_categories.create(db, category_in)
-    return CategoryRead.model_validate(category)
+    try:
+        category = await crud_categories.create(db, category_in)
+        return CategoryRead.model_validate(category)
+    except ValueError as e:
+        # Handle duplicate name or validation errors from CRUD
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(e)
+        ) from e
+    except Exception as e:
+        # Handle other unexpected errors
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to create category: {str(e)}"
+        ) from e
 
 
 @router.put("/categories/{category_id}", response_model=CategoryRead)
@@ -35,8 +48,21 @@ async def update_category(category_id: int, category_in: CategoryUpdate, db: DbD
     category = await crud_categories.get(db, category_id)
     if not category:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
-    category = await crud_categories.update(db, category, category_in)
-    return CategoryRead.model_validate(category)
+    try:
+        category = await crud_categories.update(db, category, category_in)
+        return CategoryRead.model_validate(category)
+    except ValueError as e:
+        # Handle duplicate name or validation errors from CRUD
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(e)
+        ) from e
+    except Exception as e:
+        # Handle other unexpected errors
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to update category: {str(e)}"
+        ) from e
 
 
 @router.delete("/categories/{category_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -44,7 +70,14 @@ async def delete_category(category_id: int, db: DbDep) -> None:
     category = await crud_categories.get(db, category_id)
     if not category:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Category not found")
-    await crud_categories.delete(db, category)
+    try:
+        await crud_categories.delete(db, category)
+    except Exception as e:
+        # Handle unexpected errors
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to delete category: {str(e)}"
+        ) from e
 
 
 @router.post("", response_model=ExpenseRead, status_code=status.HTTP_201_CREATED)
@@ -130,7 +163,20 @@ async def create_budget(
 @router.get("/budgets", response_model=Sequence[BudgetRead])
 async def list_budgets(db: DbDep, current_user: UserDep) -> Sequence[BudgetRead]:
     budgets = await crud_budgets.list(db, current_user["id"])
-    return [BudgetRead.model_validate(b) for b in budgets]
+    # Convert SQLAlchemy models to Pydantic models
+    # FastAPI will use response_model to serialize, but we need to convert first
+    result = []
+    for budget in budgets:
+        result.append(BudgetRead(
+            id=budget.id,
+            user_id=budget.user_id,
+            amount=float(budget.amount),
+            period_type=budget.period_type,
+            start_date=budget.start_date,
+            end_date=budget.end_date,
+            category_id=budget.category_id,
+        ))
+    return result
 
 
 @router.put("/budgets/{budget_id}", response_model=BudgetRead)
