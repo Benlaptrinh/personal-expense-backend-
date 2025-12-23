@@ -1,5 +1,6 @@
+from collections.abc import Sequence
 from datetime import date
-from typing import Any, Sequence
+from typing import Any
 
 from sqlalchemy import Select, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,8 +32,33 @@ async def expenses_by_category(
     start_date: date | None = None,
     end_date: date | None = None,
 ) -> list[dict[str, Any]]:
-    stmt: Select[tuple[str, float]] = (
-        select(Category.name, func.sum(Expense.amount).label("total"))
+    """
+    Get expenses grouped by category with totals, counts, and percentages.
+
+    Args:
+        db: Database session
+        user_id: User ID
+        start_date: Optional start date filter
+        end_date: Optional end date filter
+
+    Returns:
+        List of dicts with category_name, total, count, and percentage
+    """
+    # Get total for percentage calculation
+    total_stmt = select(func.sum(Expense.amount)).where(Expense.user_id == user_id)
+    if start_date is not None:
+        total_stmt = total_stmt.where(Expense.date >= start_date)
+    if end_date is not None:
+        total_stmt = total_stmt.where(Expense.date <= end_date)
+    total_result = await db.execute(total_stmt)
+    grand_total = float(total_result.scalar_one_or_none() or 0)
+
+    stmt: Select[tuple[str, float, int]] = (
+        select(
+            Category.name,
+            func.sum(Expense.amount).label("total"),
+            func.count(Expense.id).label("count"),
+        )
         .join(Expense, Expense.category_id == Category.id)
         .where(Expense.user_id == user_id)
         .group_by(Category.name)
@@ -44,8 +70,20 @@ async def expenses_by_category(
         stmt = stmt.where(Expense.date <= end_date)
 
     result = await db.execute(stmt)
-    rows: Sequence[tuple[str, float]] = result.all()
-    return [{"category": name, "total": float(total)} for name, total in rows]
+    rows: Sequence[tuple[str, float, int]] = result.all()
+
+    output = []
+    for name, total, count in rows:
+        percentage = (float(total) / grand_total * 100) if grand_total > 0 else 0.0
+        output.append(
+            {
+                "category_name": name,
+                "total": float(total),
+                "count": int(count),
+                "percentage": round(percentage, 2),
+            }
+        )
+    return output
 
 
 async def daily_trend(
@@ -73,8 +111,109 @@ async def daily_trend(
 async def monthly_summary(
     db: AsyncSession,
     user_id: int,
-) -> list[dict[str, Any]]:
-    # Use SQL expression to keep compatibility with Postgres
+    year: int | None = None,
+    month: int | None = None,
+) -> dict[str, Any] | list[dict[str, Any]]:
+    """
+    Get monthly summary. If year and month are provided, returns detailed summary for that month.
+    Otherwise returns list of all monthly summaries.
+
+    Args:
+        db: Database session
+        user_id: User ID
+        year: Optional year filter
+        month: Optional month filter (1-12)
+
+    Returns:
+        If year/month provided: dict with total, by_category, top_5_expenses, daily_totals
+        Otherwise: list of monthly summaries
+    """
+    if year is not None and month is not None:
+        # Return detailed summary for specific month
+        start_date = date(year, month, 1)
+        if month == 12:
+            end_date = date(year + 1, 1, 1)
+        else:
+            end_date = date(year, month + 1, 1)
+
+        # Total for the month
+        total_stmt = (
+            select(func.sum(Expense.amount))
+            .where(Expense.user_id == user_id)
+            .where(Expense.date >= start_date)
+            .where(Expense.date < end_date)
+        )
+        total_result = await db.execute(total_stmt)
+        monthly_total = float(total_result.scalar_one_or_none() or 0)
+
+        # By category
+        by_category_stmt = (
+            select(
+                Category.name,
+                func.sum(Expense.amount).label("total"),
+                func.count(Expense.id).label("count"),
+            )
+            .join(Expense, Expense.category_id == Category.id)
+            .where(Expense.user_id == user_id)
+            .where(Expense.date >= start_date)
+            .where(Expense.date < end_date)
+            .group_by(Category.name)
+            .order_by(func.sum(Expense.amount).desc())
+        )
+        by_category_result = await db.execute(by_category_stmt)
+        by_category = [
+            {
+                "category_name": name,
+                "total": float(total),
+                "count": int(count),
+            }
+            for name, total, count in by_category_result.all()
+        ]
+
+        # Top 5 expenses
+        top_5_stmt = (
+            select(Expense.id, Expense.amount, Expense.date, Expense.description, Category.name.label("category_name"))
+            .join(Category, Expense.category_id == Category.id)
+            .where(Expense.user_id == user_id)
+            .where(Expense.date >= start_date)
+            .where(Expense.date < end_date)
+            .order_by(Expense.amount.desc())
+            .limit(5)
+        )
+        top_5_result = await db.execute(top_5_stmt)
+        top_5_expenses = [
+            {
+                "id": exp_id,
+                "amount": float(amt),
+                "date": exp_date.isoformat(),
+                "description": desc,
+                "category_name": cat_name,
+            }
+            for exp_id, amt, exp_date, desc, cat_name in top_5_result.all()
+        ]
+
+        # Daily totals
+        daily_stmt = (
+            select(Expense.date, func.sum(Expense.amount).label("total"))
+            .where(Expense.user_id == user_id)
+            .where(Expense.date >= start_date)
+            .where(Expense.date < end_date)
+            .group_by(Expense.date)
+            .order_by(Expense.date)
+        )
+        daily_result = await db.execute(daily_stmt)
+        daily_totals = [
+            {"date": d.isoformat(), "total": float(total)} for d, total in daily_result.all()
+        ]
+
+        return {
+            "total": monthly_total,
+            "by_category": by_category,
+            "top_5_expenses": top_5_expenses,
+            "daily_totals": daily_totals,
+        }
+
+    # Return list of all monthly summaries
     stmt = (
         select(
             func.to_char(Expense.date, "YYYY-MM").label("month"),
@@ -97,6 +236,74 @@ async def monthly_summary(
         }
         for month, tx_count, total, avg in rows
     ]
+
+
+async def get_expense_comparison(
+    db: AsyncSession,
+    user_id: int,
+    current_year: int,
+    current_month: int,
+) -> dict[str, Any]:
+    """
+    Compare current month expenses with previous month.
+
+    Args:
+        db: Database session
+        user_id: User ID
+        current_year: Current year
+        current_month: Current month (1-12)
+
+    Returns:
+        Dict with current_total, previous_total, change_percentage, change_amount
+    """
+    from datetime import date
+
+    # Current month
+    if current_month == 12:
+        current_start = date(current_year, 12, 1)
+        current_end = date(current_year + 1, 1, 1)
+    else:
+        current_start = date(current_year, current_month, 1)
+        current_end = date(current_year, current_month + 1, 1)
+
+    # Previous month
+    if current_month == 1:
+        prev_start = date(current_year - 1, 12, 1)
+        prev_end = date(current_year, 1, 1)
+    else:
+        prev_start = date(current_year, current_month - 1, 1)
+        prev_end = date(current_year, current_month, 1)
+
+    # Get current month total
+    current_stmt = (
+        select(func.sum(Expense.amount))
+        .where(Expense.user_id == user_id)
+        .where(Expense.date >= current_start)
+        .where(Expense.date < current_end)
+    )
+    current_result = await db.execute(current_stmt)
+    current_total = float(current_result.scalar_one_or_none() or 0)
+
+    # Get previous month total
+    prev_stmt = (
+        select(func.sum(Expense.amount))
+        .where(Expense.user_id == user_id)
+        .where(Expense.date >= prev_start)
+        .where(Expense.date < prev_end)
+    )
+    prev_result = await db.execute(prev_stmt)
+    previous_total = float(prev_result.scalar_one_or_none() or 0)
+
+    # Calculate change
+    change_amount = current_total - previous_total
+    change_percentage = (change_amount / previous_total * 100) if previous_total > 0 else 0.0
+
+    return {
+        "current_total": current_total,
+        "previous_total": previous_total,
+        "change_percentage": round(change_percentage, 2),
+        "change_amount": round(change_amount, 2),
+    }
 
 
 async def budget_vs_actual(

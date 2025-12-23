@@ -133,3 +133,4 @@ cython_debug/
 .ruff_cache
 
 .idea
+./auth_state.json

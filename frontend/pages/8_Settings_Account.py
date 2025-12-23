@@ -33,14 +33,26 @@ def render() -> None:
         st.success("Bạn đã đăng nhập.")
         if st.button("Đăng xuất"):
             FrontendLogger.info("User logging out")
+
+            refresh_token = st.session_state.get("refresh_token")
+
+            # Nếu không có refresh_token, chỉ clear local state (logout "soft")
+            if not refresh_token:
+                FrontendLogger.warning(
+                    "No refresh_token found, performing local logout only"
+                )
+                st.session_state.pop("access_token", None)
+                st.session_state.pop("refresh_token", None)
+                clear_auth_state()
+                st.success("Đã đăng xuất.")
+                st.rerun()
+                return
+
+            # Có refresh_token, gọi backend để blacklist tokens
             try:
                 logout_url = f"{API_BASE_URL}/logout"
                 headers = {"Authorization": f"Bearer {token}"}
-                cookies: dict[str, str] = {}
-
-                refresh_token = st.session_state.get("refresh_token")
-                if refresh_token:
-                    cookies["refresh_token"] = refresh_token
+                cookies: dict[str, str] = {"refresh_token": refresh_token}
 
                 FrontendLogger.api_request(
                     "POST", logout_url, headers=headers, data=None
@@ -58,9 +70,37 @@ def render() -> None:
                 FrontendLogger.info("Logout successful")
                 st.success("Đăng xuất thành công.")
                 st.rerun()
+            except requests.exceptions.HTTPError as exc:  # noqa: BLE001
+                # Nếu token đã hết hạn (401), vẫn clear local state và coi như logout thành công
+                if exc.response.status_code == 401:
+                    FrontendLogger.warning(
+                        "Logout received 401 (token expired), clearing local state anyway"
+                    )
+                    st.session_state.pop("access_token", None)
+                    st.session_state.pop("refresh_token", None)
+                    clear_auth_state()
+                    st.success("Đã đăng xuất (token đã hết hạn).")
+                    st.rerun()
+                else:
+                    FrontendLogger.error("Logout failed", error=exc)
+                    # Vẫn clear local state ngay cả khi có lỗi khác
+                    st.session_state.pop("access_token", None)
+                    st.session_state.pop("refresh_token", None)
+                    clear_auth_state()
+                    st.warning(
+                        f"Đã đăng xuất (lỗi server: {exc.response.status_code})."
+                    )
+                    st.rerun()
             except requests.exceptions.RequestException as exc:  # noqa: BLE001
-                FrontendLogger.error("Logout failed", error=exc)
-                st.error(f"Đăng xuất thất bại: {exc}")
+                # Nếu không kết nối được backend, vẫn clear local state
+                FrontendLogger.warning(
+                    "Logout request failed, clearing local state anyway", error=exc
+                )
+                st.session_state.pop("access_token", None)
+                st.session_state.pop("refresh_token", None)
+                clear_auth_state()
+                st.success("Đã đăng xuất (không thể kết nối server).")
+                st.rerun()
         return
 
     FrontendLogger.debug("User not logged in - showing login form")

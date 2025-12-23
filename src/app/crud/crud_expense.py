@@ -6,69 +6,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models.budget import Budget
-from ..models.category import Category
 from ..models.expense import Expense
 from ..schemas.budget import BudgetCreate, BudgetRead, BudgetUpdate
-from ..schemas.category import CategoryCreate, CategoryRead, CategoryUpdate
 from ..schemas.expense import ExpenseCreate, ExpenseRead, ExpenseUpdate
 
-
-class CrudCategory:
-    async def list(self, db: AsyncSession) -> Sequence[Category]:
-        stmt: Select[tuple[Category]] = select(Category).order_by(Category.id)
-        result = await db.execute(stmt)
-        return result.scalars().all()
-
-    async def create(self, db: AsyncSession, obj_in: CategoryCreate) -> Category:
-        try:
-            db_obj = Category(**obj_in.model_dump())
-            db.add(db_obj)
-            await db.commit()
-            await db.refresh(db_obj)
-            return db_obj
-        except IntegrityError as e:
-            await db.rollback()
-            # Check if it's a unique constraint violation
-            error_msg = str(e.orig) if hasattr(e, 'orig') else str(e)
-            if "UNIQUE constraint" in error_msg or "unique" in error_msg.lower() or "duplicate" in error_msg.lower():
-                raise ValueError(f"Category with name '{obj_in.name}' already exists") from e
-            raise
-        except Exception as e:
-            await db.rollback()
-            raise
-
-    async def update(self, db: AsyncSession, db_obj: Category, obj_in: CategoryUpdate) -> Category:
-        try:
-            data = obj_in.model_dump(exclude_unset=True)
-            for field, value in data.items():
-                setattr(db_obj, field, value)
-            db.add(db_obj)
-            await db.commit()
-            await db.refresh(db_obj)
-            return db_obj
-        except IntegrityError as e:
-            await db.rollback()
-            error_msg = str(e.orig) if hasattr(e, 'orig') else str(e)
-            if "UNIQUE constraint" in error_msg or "unique" in error_msg.lower() or "duplicate" in error_msg.lower():
-                name = data.get("name", db_obj.name)
-                raise ValueError(f"Category with name '{name}' already exists") from e
-            raise
-        except Exception as e:
-            await db.rollback()
-            raise
-
-    async def get(self, db: AsyncSession, category_id: int) -> Category | None:
-        stmt: Select[tuple[Category]] = select(Category).where(Category.id == category_id)
-        result = await db.execute(stmt)
-        return result.scalars().first()
-
-    async def delete(self, db: AsyncSession, db_obj: Category) -> None:
-        try:
-            await db.delete(db_obj)
-            await db.commit()
-        except Exception as e:
-            await db.rollback()
-            raise
+# Import crud_category from separate module (at bottom to avoid circular imports)
+from ..crud.crud_category import crud_category as crud_categories
 
 
 class CrudExpense:
@@ -169,7 +112,6 @@ class CrudBudget:
         await db.commit()
 
 
-crud_categories = CrudCategory()
 crud_expenses = CrudExpense()
 crud_budgets = CrudBudget()
 
