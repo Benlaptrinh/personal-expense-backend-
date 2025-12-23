@@ -1,8 +1,13 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
 import httpx
 import streamlit as st
 
-from frontend.utils.api_client import api_delete, api_get, api_post, api_put
-from frontend.utils.logger import FrontendLogger
+from utils.api_client import api_delete, api_get, api_post, api_put
+from utils.logger import FrontendLogger
 
 
 def load_categories() -> list[dict]:

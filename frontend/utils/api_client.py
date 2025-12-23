@@ -3,7 +3,7 @@ from typing import Any, Dict, Optional
 
 import httpx
 
-from frontend.utils.logger import FrontendLogger
+from utils.logger import FrontendLogger
 
 API_BASE_URL = "http://localhost:8000/api/v1"
 

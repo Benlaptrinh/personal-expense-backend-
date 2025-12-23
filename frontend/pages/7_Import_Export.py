@@ -1,8 +1,13 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
 import streamlit as st
 import requests
 
-from frontend.utils.api_client import API_BASE_URL
-from frontend.utils.logger import FrontendLogger
+from utils.api_client import API_BASE_URL
+from utils.logger import FrontendLogger
 
 
 def render() -> None:

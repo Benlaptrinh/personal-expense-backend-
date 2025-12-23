@@ -1,6 +1,12 @@
+import sys
+from pathlib import Path
+
+# Add frontend folder to path
+sys.path.insert(0, str(Path(__file__).parent))
+
 import streamlit as st
 
-from frontend.utils.logger import FrontendLogger, render_debug_panel
+from utils.logger import FrontendLogger, render_debug_panel
 
 st.set_page_config(page_title="Personal Expense Manager", layout="wide")
 

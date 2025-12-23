@@ -1,9 +1,14 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+
 import requests
 import streamlit as st
 
-from frontend.utils.api_client import API_BASE_URL
-from frontend.utils.auth import clear_auth_state, load_auth_state, save_auth_state
-from frontend.utils.logger import FrontendLogger
+from utils.api_client import API_BASE_URL
+from utils.auth import clear_auth_state, load_auth_state, save_auth_state
+from utils.logger import FrontendLogger
 
 
 def render() -> None:
