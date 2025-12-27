@@ -3,59 +3,121 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from datetime import date
-from typing import Optional
-
-import pandas as pd
 import streamlit as st
 
-from utils.api_client import api_get
+from components.forms import date_range_filter, expense_form
+from components.tables import expenses_table
+from utils.api_client import ExpenseAPIClient
+from utils.auth import require_auth
 from utils.logger import FrontendLogger
 
+st.set_page_config(page_title="View Expenses", page_icon="📝", layout="wide")
 
+
+@require_auth
 def render() -> None:
-    st.title("📄 View / Edit Expenses")
+    st.title("📝 View & Manage Expenses")
     FrontendLogger.info("View Expenses page loaded")
 
-    token = st.session_state.get("access_token")
-    if not token:
-        FrontendLogger.warning("User not logged in - showing login prompt")
-        st.info("Vui lòng đăng nhập để xem danh sách chi tiêu.")
-        return
+    api = ExpenseAPIClient()
 
-    FrontendLogger.debug("User is logged in", {"has_token": bool(token)})
+    # Filters
+    st.subheader("🔍 Filters")
+    col1, col2 = st.columns([3, 1])
 
-    col1, col2 = st.columns(2)
     with col1:
-        start_date: Optional[date] = st.date_input("Từ ngày", value=None)
+        start_date, end_date = date_range_filter(default_days=30)
+
     with col2:
-        end_date: Optional[date] = st.date_input("Đến ngày", value=None)
+        try:
+            categories = api.get_categories()
+            category_options = {"All": None} | {c.get("name", "Unknown"): c["id"] for c in categories}
+            selected_category = st.selectbox("Category", options=list(category_options.keys()))
+        except Exception:
+            category_options = {"All": None}
+            selected_category = "All"
 
-    params: dict[str, str] = {}
-    if start_date:
-        params["start_date"] = start_date.isoformat()
-    if end_date:
-        params["end_date"] = end_date.isoformat()
-
-    FrontendLogger.info("Loading expenses from backend", {"params": params})
-
+    # Fetch expenses
     try:
-        data = api_get("/expenses", token=token, params=params)
-        FrontendLogger.info("Expenses loaded successfully", {"count": len(data) if data else 0})
-    except Exception as exc:  # noqa: BLE001
-        FrontendLogger.error("Failed to load expenses", error=exc)
-        st.error(f"Lỗi tải danh sách chi tiêu: {exc}")
-        return
+        expenses = api.get_expenses(
+            category_id=category_options.get(selected_category),
+            start_date=start_date,
+            end_date=end_date,
+        )
 
-    if not data:
-        FrontendLogger.info("No expenses found")
-        st.info("Chưa có khoản chi tiêu nào.")
-        return
+        st.write(f"**Found {len(expenses)} expenses**")
 
-    df = pd.DataFrame(data)
-    st.dataframe(df)
+        if expenses:
+            # Display table
+            expenses_table(expenses, editable=True)
+
+            # Handle edit
+            if "editing_expense_id" in st.session_state:
+                expense_id = st.session_state["editing_expense_id"]
+                expense = next((e for e in expenses if e["id"] == expense_id), None)
+
+                if expense:
+                    st.divider()
+                    st.subheader("✏️ Edit Expense")
+
+                    try:
+                        categories = api.get_categories()
+                        updated_data = expense_form(categories, expense_data=expense)
+
+                        if updated_data:
+                            try:
+                                api.update_expense(expense_id, updated_data)
+                                st.success("✅ Expense updated successfully!")
+                                del st.session_state["editing_expense_id"]
+                                st.rerun()
+                            except Exception as e:
+                                st.error(f"❌ Update failed: {str(e)}")
+                                FrontendLogger.error("Failed to update expense", error=e)
+
+                        if st.button("❌ Cancel Edit"):
+                            del st.session_state["editing_expense_id"]
+                            st.rerun()
+                    except Exception as e:
+                        st.error(f"Error loading categories: {str(e)}")
+
+            # Handle delete
+            if "deleting_expense_id" in st.session_state:
+                expense_id = st.session_state["deleting_expense_id"]
+                expense = next((e for e in expenses if e["id"] == expense_id), None)
+
+                if expense:
+                    st.divider()
+                    st.warning(f"⚠️ Are you sure you want to delete this expense?")
+                    st.write(f"**Description:** {expense.get('description', 'N/A')}")
+                    st.write(f"**Amount:** {expense.get('amount', 0):,.0f} VND")
+                    st.write(f"**Date:** {expense.get('date', 'N/A')}")
+
+                    col1, col2 = st.columns(2)
+
+                    with col1:
+                        if st.button("✅ Yes, Delete", type="primary", use_container_width=True):
+                            try:
+                                api.delete_expense(expense_id)
+                                st.success("✅ Expense deleted successfully!")
+                                del st.session_state["deleting_expense_id"]
+                                st.rerun()
+                            except Exception as e:
+                                st.error(f"❌ Delete failed: {str(e)}")
+                                FrontendLogger.error("Failed to delete expense", error=e)
+
+                    with col2:
+                        if st.button("❌ Cancel", use_container_width=True):
+                            del st.session_state["deleting_expense_id"]
+                            st.rerun()
+
+        else:
+            st.info("No expenses found with selected filters")
+
+    except Exception as e:
+        st.error(f"Error: {str(e)}")
+        FrontendLogger.error("Failed to load expenses", error=e)
+        st.info("Please check if backend is running at http://localhost:8000")
 
 
 if __name__ == "__main__":
     render()
-

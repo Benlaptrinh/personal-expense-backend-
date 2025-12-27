@@ -1,5 +1,5 @@
 from datetime import date
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -16,7 +16,9 @@ class BudgetBase(BaseModel):
 class BudgetCreate(BudgetBase):
     """Schema for creating a budget with validation."""
     amount: float = Field(gt=0, le=1_000_000_000)
-    period_type: str = Field(pattern="^(daily|weekly|monthly|yearly)$")
+    period_type: Literal["daily", "weekly", "monthly", "yearly"] = Field(
+        description="Budget period type"
+    )
     start_date: date
     end_date: date
     category_id: int | None = None
@@ -30,7 +32,9 @@ class BudgetCreate(BudgetBase):
 
 class BudgetUpdate(BaseModel):
     amount: Optional[float] = Field(default=None, gt=0, le=1_000_000_000)
-    period_type: Optional[str] = Field(default=None, pattern="^(daily|weekly|monthly|yearly)$")
+    period_type: Optional[Literal["daily", "weekly", "monthly", "yearly"]] = Field(
+        default=None, description="Budget period type"
+    )
     start_date: Optional[date] = None
     end_date: Optional[date] = None
     category_id: Optional[int] = None

@@ -11,7 +11,9 @@ from ...crud.crud_expense import crud_expenses
 from ...services.file_operations_expense import (
     export_expenses_to_csv,
     export_expenses_to_excel,
+    generate_excel_template,
     import_expenses_from_csv,
+    import_expenses_from_excel,
 )
 
 router = APIRouter(prefix="/files", tags=["files"])
@@ -98,6 +100,13 @@ async def export_excel(
             status_code=500,
             detail="Excel export requires openpyxl. Please install it: pip install openpyxl",
         ) from exc
+    except Exception as exc:
+        # Log the full error for debugging
+        error_detail = str(exc)
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to export Excel: {error_detail}",
+        ) from exc
 
 
 @router.post("/import/csv")
@@ -115,7 +124,7 @@ async def import_csv(
         file: CSV file to import
 
     Returns:
-        Dict with imported count
+        Dict with imported count, failed count, and errors
 
     Raises:
         HTTPException: If file format is invalid or import fails
@@ -132,6 +141,77 @@ async def import_csv(
     except Exception as exc:
         raise HTTPException(
             status_code=500, detail=f"Failed to import CSV: {str(exc)}"
+        ) from exc
+
+
+@router.get("/template/excel")
+async def download_excel_template(
+    db: DbDep,
+) -> StreamingResponse:
+    """
+    Download Excel template file for importing expenses.
+
+    Returns:
+        Excel template file as streaming response
+    """
+    try:
+        template_bytes = await generate_excel_template(db)
+        filename = "expense_import_template.xlsx"
+        return StreamingResponse(
+            iter([template_bytes]),
+            media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            headers={
+                "Content-Disposition": f'attachment; filename="{filename}"',
+            },
+        )
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Excel template requires openpyxl. Please install it: pip install openpyxl",
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500, detail=f"Failed to generate Excel template: {str(exc)}"
+        ) from exc
+
+
+@router.post("/import/excel")
+async def import_excel(
+    db: DbDep,
+    current_user: UserDep,
+    file: UploadFile = File(...),
+) -> dict:
+    """
+    Import expenses from Excel file.
+
+    Args:
+        db: Database session
+        current_user: Current authenticated user
+        file: Excel file to import (.xlsx)
+
+    Returns:
+        Dict with imported count, failed count, and errors list
+
+    Raises:
+        HTTPException: If file format is invalid or import fails
+    """
+    if not file.filename or not (file.filename.endswith(".xlsx") or file.filename.endswith(".xls")):
+        raise HTTPException(status_code=400, detail="File must be an Excel file (.xlsx or .xls)")
+
+    try:
+        content = await file.read()
+        result = await import_expenses_from_excel(db, current_user["id"], content)
+        return result
+    except ImportError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Excel import requires openpyxl. Please install it: pip install openpyxl",
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500, detail=f"Failed to import Excel: {str(exc)}"
         ) from exc
 
 

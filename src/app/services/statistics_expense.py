@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import Any
 
-from sqlalchemy import Select, func, select, text
+from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models.budget import Budget
@@ -214,27 +214,29 @@ async def monthly_summary(
         }
 
     # Return list of all monthly summaries
+    # Use extract() for database-agnostic date extraction
     stmt = (
         select(
-            func.to_char(Expense.date, "YYYY-MM").label("month"),
+            func.extract("year", Expense.date).label("year"),
+            func.extract("month", Expense.date).label("month"),
             func.count(Expense.id).label("transaction_count"),
             func.sum(Expense.amount).label("monthly_total"),
             func.avg(Expense.amount).label("avg_amount"),
         )
         .where(Expense.user_id == user_id)
-        .group_by(func.to_char(Expense.date, "YYYY-MM"))
-        .order_by(text("month"))
+        .group_by(func.extract("year", Expense.date), func.extract("month", Expense.date))
+        .order_by(func.extract("year", Expense.date), func.extract("month", Expense.date))
     )
     result = await db.execute(stmt)
     rows = result.all()
     return [
         {
-            "month": month,
+            "month": f"{int(year)}-{int(month):02d}",
             "transaction_count": int(tx_count),
             "monthly_total": float(total),
             "avg_amount": float(avg),
         }
-        for month, tx_count, total, avg in rows
+        for year, month, tx_count, total, avg in rows
     ]
 
 

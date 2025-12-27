@@ -1,5 +1,6 @@
+from collections.abc import Sequence
 from datetime import date
-from typing import Annotated, Sequence
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -104,35 +105,8 @@ async def list_expenses(
     return [ExpenseRead.model_validate(e) for e in expenses]
 
 
-@router.get("/{expense_id}", response_model=ExpenseRead)
-async def get_expense(expense_id: int, db: DbDep, current_user: UserDep) -> ExpenseRead:
-    expense = await crud_expenses.get(db, expense_id, current_user["id"])
-    if not expense:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expense not found")
-    return ExpenseRead.model_validate(expense)
-
-
-@router.put("/{expense_id}", response_model=ExpenseRead)
-async def update_expense(
-    expense_id: int,
-    expense_in: ExpenseUpdate,
-    db: DbDep,
-    current_user: UserDep,
-) -> ExpenseRead:
-    expense = await crud_expenses.get(db, expense_id, current_user["id"])
-    if not expense:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expense not found")
-    expense = await crud_expenses.update(db, expense, expense_in)
-    return ExpenseRead.model_validate(expense)
-
-
-@router.delete("/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def delete_expense(expense_id: int, db: DbDep, current_user: UserDep) -> None:
-    expense = await crud_expenses.get(db, expense_id, current_user["id"])
-    if not expense:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expense not found")
-    await crud_expenses.delete(db, expense)
-
+# IMPORTANT: Specific routes must be defined BEFORE path parameter routes
+# to avoid routing conflicts (e.g., /budgets vs /{expense_id})
 
 @router.get("/summary/total")
 async def get_total_expenses(
@@ -199,5 +173,36 @@ async def delete_budget(budget_id: int, db: DbDep, current_user: UserDep) -> Non
     if not budget:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Budget not found")
     await crud_budgets.delete(db, budget)
+
+
+# Path parameter routes must be defined AFTER specific routes
+@router.get("/{expense_id}", response_model=ExpenseRead)
+async def get_expense(expense_id: int, db: DbDep, current_user: UserDep) -> ExpenseRead:
+    expense = await crud_expenses.get(db, expense_id, current_user["id"])
+    if not expense:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expense not found")
+    return ExpenseRead.model_validate(expense)
+
+
+@router.put("/{expense_id}", response_model=ExpenseRead)
+async def update_expense(
+    expense_id: int,
+    expense_in: ExpenseUpdate,
+    db: DbDep,
+    current_user: UserDep,
+) -> ExpenseRead:
+    expense = await crud_expenses.get(db, expense_id, current_user["id"])
+    if not expense:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expense not found")
+    expense = await crud_expenses.update(db, expense, expense_in)
+    return ExpenseRead.model_validate(expense)
+
+
+@router.delete("/{expense_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_expense(expense_id: int, db: DbDep, current_user: UserDep) -> None:
+    expense = await crud_expenses.get(db, expense_id, current_user["id"])
+    if not expense:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expense not found")
+    await crud_expenses.delete(db, expense)
 
 
