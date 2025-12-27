@@ -154,23 +154,53 @@ def category_form(category_data: dict = None) -> dict | None:
     return None
 
 
-def date_range_filter(default_days: int = 30) -> tuple[date, date]:
-    """Date range picker with quick select options."""
+def date_range_filter(default_days: int = 30, allow_all_time: bool = True) -> tuple[date | None, date | None]:
+    """Date range picker with quick select options.
+    
+    Args:
+        default_days: Default number of days to show (from today backwards)
+        allow_all_time: If True, adds "All Time" option to show all expenses
+    
+    Returns:
+        Tuple of (start_date, end_date). Both can be None if "All Time" is selected.
+    """
+    # Use a unique key based on the component location to avoid conflicts
+    filter_key = "date_filter_all_time"
+    
+    # Initialize session state for "All Time" option
+    if filter_key not in st.session_state:
+        st.session_state[filter_key] = False
+
     col1, col2, col3 = st.columns([2, 2, 1])
 
     with col1:
-        start_date = st.date_input("From", value=date.today() - timedelta(days=default_days))
+        if st.session_state[filter_key]:
+            st.date_input("From", value=None, disabled=True, key=f"{filter_key}_disabled_start")
+            start_date = None
+        else:
+            start_date = st.date_input("From", value=date.today() - timedelta(days=default_days), key=f"{filter_key}_start")
 
     with col2:
-        end_date = st.date_input("To", value=date.today())
+        if st.session_state[filter_key]:
+            st.date_input("To", value=None, disabled=True, key=f"{filter_key}_disabled_end")
+            end_date = None
+        else:
+            end_date = st.date_input("To", value=date.today(), key=f"{filter_key}_end")
 
     with col3:
         st.write("")  # Spacing
         st.write("")  # Spacing
-        if st.button("📅 This Month", use_container_width=True):
-            start_date = date.today().replace(day=1)
-            end_date = date.today()
+        if allow_all_time:
+            if st.button("🌐 All Time", use_container_width=True, key=f"{filter_key}_all_time_btn"):
+                st.session_state[filter_key] = True
+                st.rerun()
+        if st.button("📅 This Month", use_container_width=True, key=f"{filter_key}_this_month_btn"):
+            st.session_state[filter_key] = False
             st.rerun()
+
+    # If "All Time" is selected, return None values
+    if st.session_state[filter_key]:
+        return None, None
 
     return start_date, end_date
 

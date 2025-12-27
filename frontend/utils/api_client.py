@@ -394,12 +394,13 @@ class ExpenseAPIClient:
         """Get detailed monthly summary."""
         return api_get(f"/statistics/monthly/{year}/{month}", token=self.token)
 
-    def get_trend(self, start_date: date, end_date: date) -> list[dict]:
+    def get_trend(self, start_date: Optional[date] = None, end_date: Optional[date] = None) -> list[dict]:
         """Get daily expense trend."""
-        params = {
-            "start_date": start_date.isoformat(),
-            "end_date": end_date.isoformat(),
-        }
+        params = {}
+        if start_date:
+            params["start_date"] = start_date.isoformat()
+        if end_date:
+            params["end_date"] = end_date.isoformat()
         return api_get("/statistics/trend", token=self.token, params=params)
 
     def get_total_expenses(

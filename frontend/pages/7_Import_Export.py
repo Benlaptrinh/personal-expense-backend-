@@ -1,4 +1,5 @@
 import sys
+from io import BytesIO
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -128,16 +129,23 @@ def render() -> None:
         """
 
     if uploaded_file:
-        # Preview
+        # Read file content once and reuse for both preview and import
         try:
+            # Read file content as bytes first
+            file_content = uploaded_file.read()
+            
+            # Reset file pointer for pandas (create BytesIO from content)
+            file_buffer = BytesIO(file_content)
+            
+            # Preview
             if import_type == "CSV":
-                df = pd.read_csv(uploaded_file)
+                df = pd.read_csv(file_buffer)
             else:
                 # Read Excel file
-                df = pd.read_excel(uploaded_file, engine="openpyxl")
+                df = pd.read_excel(file_buffer, engine="openpyxl")
 
             st.write(f"**Preview of uploaded {file_type} file:**")
-            st.dataframe(df.head(10), use_container_width=True)
+            st.dataframe(df.head(10), width='stretch')
 
             st.write(f"**Total rows:** {len(df)}")
 
@@ -147,8 +155,7 @@ def render() -> None:
             import_button_label = f"📥 Import {file_type}"
             if st.button(import_button_label, type="primary", use_container_width=True):
                 try:
-                    file_content = uploaded_file.read()
-
+                    # Use the file_content we already read (no need to read again)
                     if import_type == "CSV":
                         result = api.import_csv(file_content, uploaded_file.name)
                     else:

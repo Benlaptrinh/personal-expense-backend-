@@ -21,12 +21,19 @@ def render() -> None:
 
     api = ExpenseAPIClient()
 
+    # Show current user info for debugging
+    user_info = st.session_state.get("user", {})
+    if user_info:
+        with st.expander("👤 Current User Info", expanded=False):
+            st.json({"id": user_info.get("id"), "username": user_info.get("username"), "email": user_info.get("email")})
+
     # Filters
     st.subheader("🔍 Filters")
     col1, col2 = st.columns([3, 1])
 
     with col1:
-        start_date, end_date = date_range_filter(default_days=30)
+        # Default to 6 months (180 days) to match sample data generation
+        start_date, end_date = date_range_filter(default_days=180, allow_all_time=True)
 
     with col2:
         try:
@@ -39,11 +46,27 @@ def render() -> None:
 
     # Fetch expenses
     try:
+        # Debug info
+        debug_info = {
+            "start_date": start_date.isoformat() if start_date else "None (All Time)",
+            "end_date": end_date.isoformat() if end_date else "None (All Time)",
+            "category": selected_category,
+        }
+        
         expenses = api.get_expenses(
             category_id=category_options.get(selected_category),
             start_date=start_date,
             end_date=end_date,
         )
+
+        # Show debug info in expander
+        with st.expander("🔍 Debug Info", expanded=False):
+            st.json(debug_info)
+            if expenses:
+                dates = [e.get("date") for e in expenses if e.get("date")]
+                if dates:
+                    st.write(f"Date range in results: {min(dates)} to {max(dates)}")
+                st.write(f"Sample expense IDs: {[e.get('id') for e in expenses[:5]]}")
 
         st.write(f"**Found {len(expenses)} expenses**")
 
